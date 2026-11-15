@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useRoom } from "./lib/useRoom"
 import { DeadCat, Fish, LiveCat } from "./Icons"
@@ -222,25 +222,23 @@ function Lobby({ state, send, onLearn }) {
   )
 }
 
-const RESULT_HOLD_MS = 6500
-
 function Table({ state, send }) {
-  const [holding, setHolding] = useState(true)
-  // Keyed by content: every state push parses a fresh object, and restarting
-  // the hold on each one left the last round's boxes on the table for good.
+  // Keyed by content: every state push parses a fresh object, and reopening
+  // the prompt on each one would never let it go.
+  const over = state.phase === "over"
   const result = state.lastReveal && JSON.stringify(state.lastReveal)
+  const key = over ? `over:${state.round}` : result
+  const [prompt, setPrompt] = useState(null)
   useEffect(() => {
-    if (!result) return
-    setHolding(true)
-    const t = setTimeout(() => setHolding(false), RESULT_HOLD_MS)
-    return () => clearTimeout(t)
-  }, [result])
-  // Everything downstream sees a table that has already been cleared. Memoised
-  // because the table rebuilds its whole scene whenever this object changes,
-  // and a fresh one per render would cut every flip off mid-air.
+    // A new game closes a game-over prompt; a round prompt waits for its tap.
+    setPrompt((p) => (key ? { key, over, round: state.round, leads: state.turnId === state.you, ...narrate(state, false) } : p?.over ? null : p))
+  }, [key])
+  // The result stays on the table until the prompt is closed. Memoised because
+  // the table rebuilds its whole scene whenever this object changes, and a
+  // fresh one per render would cut every flip off mid-air.
   const shown = useMemo(
-    () => (holding ? state : { ...state, lastReveal: null }),
-    [state, holding],
+    () => (prompt ? state : { ...state, lastReveal: null }),
+    [state, !!prompt],
   )
 
   const me = state.seats.find((p) => p.id === state.you)
@@ -279,17 +277,58 @@ function Table({ state, send }) {
           <Shelf key={p.id} p={p} state={state} canOpen={openable(p.id)} onOpen={() => send("reveal", { targetId: p.id })} />
         ))}
       </div>
-      {state.phase === "over" ? (
-        state.you === state.hostId && (
+      {over ? (
+        state.you === state.hostId ? (
           <button className="primary" onClick={() => send("start")}>
             Deal again
           </button>
+        ) : (
+          <p className="muted center">Waiting for the host to deal again.</p>
         )
       ) : (
         <Controls state={state} me={me} yourTurn={yourTurn} send={send} />
       )}
       <Log lines={state.log} />
+      {prompt && <RoundPrompt key={prompt.key} prompt={prompt} state={state} send={send} onClose={() => setPrompt(null)} />}
     </>
+  )
+}
+
+/**
+ * Between rounds, everyone reads the result and taps to move on. Closing it
+ * clears the table on this phone; the round itself is already under way.
+ */
+function RoundPrompt({ prompt, state, send, onClose }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+  const close = () => ref.current?.close()
+  const host = state.you === state.hostId
+  return (
+    <dialog ref={ref} className={`round-prompt ${prompt.tone}`} onClose={onClose} aria-labelledby="round-line">
+      <small>{prompt.over ? "Game over" : `Round ${prompt.round - 1} is over`}</small>
+      <strong id="round-line">{prompt.line}</strong>
+      <p>{prompt.detail}</p>
+      {prompt.over ? (
+        <div className="row">
+          {host && (
+            <button className="primary" autoFocus onClick={() => (send("start"), close())}>
+              Deal again
+            </button>
+          )}
+          <button autoFocus={!host} onClick={close}>
+            {host ? "Look at the table" : "Close"}
+          </button>
+        </div>
+      ) : (
+        <button className="primary" autoFocus onClick={close}>
+          {prompt.leads ? `Start round ${prompt.round}` : `On to round ${prompt.round}`}
+        </button>
+      )}
+      {!prompt.over && <p className="muted">The table clears and every box goes back to its owner.</p>}
+      {prompt.over && !host && <p className="muted">Waiting for the host to deal again.</p>}
+    </dialog>
   )
 }
 
@@ -329,7 +368,6 @@ function narrate(state, opening) {
         tone: "won",
         line: `All alive. ${by} ${last.by === state.you ? "take" : "takes"} a fish`,
         detail: `${pts} of ${state.pointsToWin} fish. ${next}`,
-        clock: true,
       }
     }
     const owner = last.seats.find((x) => x.up.includes("dead"))?.id
@@ -346,7 +384,6 @@ function narrate(state, opening) {
       tone: "dead",
       line: `${by} found the dead cat`,
       detail: `It was in ${whose} box. ${cost}${out}${next}`,
-      clock: true,
     }
   }
 
@@ -414,7 +451,7 @@ const visible = { opacity: 1, transition: { duration: 0.2 } }
 
 function Banner({ state, opening }) {
   const calm = useReducedMotion()
-  const { tone, line, detail, clock } = narrate(state, opening)
+  const { tone, line, detail } = narrate(state, opening)
   return (
     <div className={`banner ${tone}`} role="status" aria-live="polite" aria-atomic="true">
       <AnimatePresence mode="popLayout" initial={false}>
@@ -423,7 +460,6 @@ function Banner({ state, opening }) {
           <p>{detail}</p>
         </motion.div>
       </AnimatePresence>
-      {clock && <i className="banner-clock" style={{ animationDuration: `${RESULT_HOLD_MS}ms` }} aria-hidden="true" />}
     </div>
   )
 }

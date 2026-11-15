@@ -169,7 +169,10 @@ label {
 
 input {
   /* 16px minimum: anything smaller makes iOS Safari zoom on focus. */
-  font: 500 1.05rem/1 inherit;
+  font: inherit;
+  font-weight: 500;
+  font-size: 1.05rem;
+  line-height: 1;
   padding: 15px 16px;
   color: var(--ink);
   background: var(--page);
@@ -192,7 +195,11 @@ summary:focus-visible {
 /* ── Controls ───────────────────────────────────────────────────────────── */
 
 button {
-  font: 800 0.95rem/1 inherit;
+  /* Longhands: "inherit" is not allowed inside the font shorthand, which drops the whole rule. */
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1;
   color: var(--ink);
   background: rgba(250, 242, 221, 0.09);
   border: 0;
@@ -615,28 +622,75 @@ em.pale {
   }
 }
 
-/* The result drains away along the bottom edge: when it runs out, the table clears. */
-.banner-clock {
-  position: absolute;
-  inset: auto 0 0;
-  height: 3px;
-  background: currentColor;
-  transform-origin: left;
-  animation: drain linear forwards;
+/* ── Round prompt ───────────────────────────────────────────────────────── */
+
+.round-prompt {
+  width: min(440px, calc(100vw - 24px));
+  /* Docked low, so the boxes that settled the round stay in view above it. */
+  margin: auto auto max(12px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 16px;
+  padding: 24px 22px;
+  background: var(--band);
+  color: var(--ink);
+  box-shadow: var(--ring), 0 24px 60px rgba(0, 0, 0, 0.5);
+  flex-direction: column;
+  gap: 12px;
+  animation: called 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.banner.dead .banner-clock {
+.round-prompt[open] {
+  display: flex;
+}
+
+.round-prompt::backdrop {
+  background: rgba(8, 10, 14, 0.3);
+}
+
+.round-prompt small {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--secondary);
+}
+
+.round-prompt strong {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.round-prompt p {
+  color: var(--secondary);
+  font-size: 0.92rem;
+}
+
+.round-prompt p.muted {
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.round-prompt.dead {
+  box-shadow: var(--ring), inset 0 0 0 999px var(--dead-wash), 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.round-prompt.dead strong {
   color: var(--dead);
 }
 
-.banner.won .banner-clock {
+.round-prompt.won {
+  box-shadow: var(--ring), inset 0 0 0 999px var(--good-wash), 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.round-prompt.won strong {
   color: var(--good-bright);
 }
 
-@keyframes drain {
-  to {
-    transform: scaleX(0);
-  }
+.round-prompt.over strong {
+  color: var(--cream);
 }
 
 /* ── Shelves ────────────────────────────────────────────────────────────── */
@@ -703,6 +757,10 @@ em.pale {
   gap: 8px;
   justify-content: flex-end;
   min-height: 30px;
+}
+
+.shelf-foot:empty {
+  display: none;
 }
 
 /* ── The table ──────────────────────────────────────────────────────────── */
@@ -887,10 +945,6 @@ em.pale {
   .shelf {
     padding: 12px 14px;
     gap: 6px;
-  }
-
-  .shelf-foot:empty {
-    display: none;
   }
 
   .hero h2 {

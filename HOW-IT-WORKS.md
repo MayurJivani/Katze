@@ -103,11 +103,12 @@ the right way up (a cylinder cap maps the top of its texture to +x, so every cat
 and made the box that settles a round actually flip: the server collects it straight into the
 result, so it never appeared in anyone's face-up list and arrived already face up.
 
-Between rounds the result stays on the table for a few seconds, with a bar draining along the
-banner, and then the mats empty and every box is back in its owner's hand. That hold used to restart
-on every state push, because each push parses a new result object; it is now keyed on the result's
-content. With reduced motion the boxes land without the toss, nothing pulses, and the banner
-crossfades instead of sliding.
+Between rounds the result stays on the table under a prompt docked at the bottom of the screen: what
+happened, who leads, and one button to start the next round. Tapping it empties the mats on that
+phone, and every box is back in its owner's hand. The game-over screen uses the same prompt, with
+"Deal again" for the host. The prompt is keyed on the result's content, because each state push
+parses a new result object and keying on the object reopened it on every push. With reduced motion the boxes land without the toss, nothing pulses,
+and the banner crossfades instead of sliding.
 
 ## Two house rules the printed game does not have
 

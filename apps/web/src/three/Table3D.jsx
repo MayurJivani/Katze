@@ -98,7 +98,7 @@ export default function Table3D({ state, onOpen, canOpen, onPlace, canPlace, you
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100)
 
     const felt = new THREE.Mesh(
-      new THREE.PlaneGeometry(40, 40),
+      new THREE.PlaneGeometry(200, 200),
       new THREE.MeshStandardMaterial({ color: 0x17202f, roughness: 0.95 }),
     )
     felt.rotation.x = -Math.PI / 2
@@ -172,8 +172,25 @@ export default function Table3D({ state, onOpen, canOpen, onPlace, canPlace, you
      * seats are very different boxes, and a phone is a different window onto
      * both. Hand-tuned camera numbers were wrong for every case but one.
      */
-    const fit = { center: new THREE.Vector3(), halfW: 4, halfD: 4 }
+    const fit = { center: new THREE.Vector3(), halfW: 4, halfD: 4, box: null }
     const ELEV = 0.8
+    const corner = new THREE.Vector3()
+    const place = (dist) => {
+      camera.position.set(fit.center.x, Math.sin(ELEV) * dist, fit.center.z + Math.cos(ELEV) * dist)
+      camera.lookAt(fit.center)
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+    }
+    /** How far past the frame edge the furthest corner of the pieces lands; 1 is the edge. */
+    const reach = () => {
+      let worst = 0
+      for (let i = 0; i < 8; i++) {
+        const { min, max } = fit.box
+        corner.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).project(camera)
+        worst = Math.max(worst, Math.abs(corner.x), Math.abs(corner.y))
+      }
+      return worst
+    }
     const applyCamera = () => {
       const vFov = (camera.fov * Math.PI) / 180
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect)
@@ -182,19 +199,22 @@ export default function Table3D({ state, onOpen, canOpen, onPlace, canPlace, you
       // as a sphere (the obvious version) parked the camera about 40% too far.
       const needW = fit.halfW / Math.tan(hFov / 2)
       const needD = (fit.halfD * Math.sin(ELEV)) / Math.tan(vFov / 2)
-      const dist = Math.max(needW, needD) * 1.34
-      camera.position.set(
-        fit.center.x,
-        Math.sin(ELEV) * dist,
-        fit.center.z + Math.cos(ELEV) * dist,
-      )
-      camera.lookAt(fit.center)
-      camera.updateProjectionMatrix()
+      let dist = Math.max(needW, needD) * 1.34
+      place(dist)
+      // The estimate ignores perspective, and the hand nearest the camera is
+      // the part it gets wrong: back off until every corner is inside the frame.
+      for (let i = 0; fit.box && i < 6; i++) {
+        const r = reach()
+        if (r <= 0.94) break
+        dist *= r / 0.9
+        place(dist)
+      }
     }
 
     const resize = () => {
       const w = el.clientWidth
-      const h = Math.max(280, Math.min(540, Math.round(w * 0.66)))
+      // Capped by the window too, so on a laptop the shelves and controls fit under it.
+      const h = Math.max(280, Math.min(540, Math.round(w * 0.66), Math.round(innerHeight * 0.46)))
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       applyCamera()
@@ -202,6 +222,7 @@ export default function Table3D({ state, onOpen, canOpen, onPlace, canPlace, you
     resize()
     const ro = new ResizeObserver(resize)
     ro.observe(el)
+    addEventListener("resize", resize)
 
     const clock = new THREE.Clock()
     let raf
@@ -238,6 +259,7 @@ export default function Table3D({ state, onOpen, canOpen, onPlace, canPlace, you
       fit.center.y = 0
       fit.halfW = Math.max(1.8, size.x / 2)
       fit.halfD = Math.max(1.8, size.z / 2)
+      fit.box = box
       applyCamera()
     }
 
@@ -246,6 +268,7 @@ export default function Table3D({ state, onOpen, canOpen, onPlace, canPlace, you
     return () => {
       cancelAnimationFrame(raf)
       ro.disconnect()
+      removeEventListener("resize", resize)
       renderer.domElement.removeEventListener("click", onClick)
       renderer.domElement.removeEventListener("pointermove", onMove)
       renderer.domElement.removeEventListener("pointerleave", onLeave)

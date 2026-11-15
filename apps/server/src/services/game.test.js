@@ -23,6 +23,16 @@ test("a hand starts with three live cats and one dead one", () => {
   for (const p of room.seats) assert.deepEqual([p.cat, p.dead], [3, 1])
 })
 
+test("the round counter starts at one and moves on when a round settles", () => {
+  const room = table(["Ada", "Bo"])
+  assert.equal(G.projectState(room, "p0").round, 1)
+  openBidding(room)
+  G.bid(room, "p0", 2)
+  G.reveal(room, "p0", "p0")
+  G.reveal(room, "p0", "p1")
+  assert.equal(G.projectState(room, "p1").round, 2)
+})
+
 test("bidding is closed until every player has put a box down", () => {
   const room = table()
   assert.throws(() => G.bid(room, "p0", 1), /before the bidding opens/)

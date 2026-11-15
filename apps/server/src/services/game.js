@@ -41,6 +41,7 @@ export function createRoom(code) {
   return {
     code,
     phase: PHASE.LOBBY,
+    round: 0,
     seats: [],
     hostId: null,
     turn: 0,
@@ -165,6 +166,7 @@ export function startGame(room, byId) {
   room.bid = 0
   room.bidderId = null
   room.turn = 0
+  room.round = 1
   room.phase = PHASE.PLACE
   room.log = []
   note(room, "New game, everyone puts a box down")
@@ -353,6 +355,7 @@ function afterRoundEnd(room, starterId, loserId = null) {
 
   room.bid = 0
   room.bidderId = null
+  room.round += 1
   room.phase = PHASE.PLACE
   const at = seatIndex(room, starterId)
   const from = at >= 0 ? at : 0
@@ -368,6 +371,7 @@ export function projectState(room, viewerId) {
   return {
     code: room.code,
     phase: room.phase,
+    round: room.round,
     bid: room.bid,
     bidderId: room.bidderId,
     hostId: room.hostId,
