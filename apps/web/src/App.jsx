@@ -22,6 +22,26 @@ const store = {
     }
     return id
   },
+  get club() {
+    try {
+      return JSON.parse(localStorage.getItem("katze:club")) ?? null
+    } catch {
+      return null
+    }
+  },
+}
+
+// The relay's Club callback leaves { sub, name } in a one-minute cookie; keep it with the rest of the local session.
+const handoff = document.cookie.split("; ").find((c) => c.startsWith("katze_club="))
+if (handoff) {
+  try {
+    const club = JSON.parse(decodeURIComponent(handoff.slice("katze_club=".length)))
+    if (typeof club?.sub === "string") {
+      localStorage.setItem("katze:club", JSON.stringify({ sub: club.sub, name: club.name ?? null }))
+      if (typeof club.name === "string" && club.name.trim()) store.name = club.name.trim().slice(0, 16)
+    }
+  } catch {}
+  document.cookie = "katze_club=; max-age=0; path=/"
 }
 
 export default function App() {
@@ -97,6 +117,8 @@ function Home({ onJoin, waiting, onLearn }) {
   const [name, setName] = useState(linkName || store.name)
   const [code, setCode] = useState(fromLink)
   const [joining, setJoining] = useState(!!fromLink)
+  const club = store.club
+  const clubFailed = params.get("club") === "failed"
 
   const go = (create) => {
     const clean = name.trim().slice(0, 16)
@@ -171,6 +193,16 @@ function Home({ onJoin, waiting, onLearn }) {
             </button>
           </div>
           {waiting && <p className="muted">Looking for that table…</p>}
+          <p className="muted">
+            {club?.name ? (
+              <>Signed in with Futile Club as {club.name}</>
+            ) : (
+              <>
+                {clubFailed && "Futile Club sign-in did not finish. "}
+                <a href="/auth/club/start">Sign in with Futile Club</a>
+              </>
+            )}
+          </p>
         </form>
       </section>
 

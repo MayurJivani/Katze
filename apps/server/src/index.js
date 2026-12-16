@@ -2,6 +2,7 @@
  * Katze relay.
  *
  *   GET /healthz   liveness
+ *   GET /auth/club/start, /auth/club/callback   optional Futile Club sign-in
  *   WS  /ws        room-scoped game, one socket per player
  *   *              the built web app, in production
  *
@@ -17,6 +18,8 @@ import express from "express"
 import { randomBytes, randomInt } from "node:crypto"
 import { WebSocketServer } from "ws"
 import * as G from "./services/game.js"
+import { createClubSso } from "./services/club-sso.js"
+import { clubRoutes } from "./services/club.js"
 
 // Its own variable, not PORT: a parent process (dev harness, Docker compose)
 // that exports PORT for the web server must not drag the relay onto that port.
@@ -37,6 +40,9 @@ app.use((_req, res, next) => {
   next()
 })
 app.get("/healthz", (_req, res) => res.json({ ok: true, rooms: rooms.size }))
+// PUBLIC_URL defaults to the Vite dev origin, the one players open in development.
+const club = createClubSso({ client: "katze", publicUrl: process.env.PUBLIC_URL ?? "http://localhost:5178", clubUrl: process.env.CLUB_URL || undefined })
+app.use(clubRoutes(club))
 if (existsSync(WEB_DIST)) {
   app.use(express.static(WEB_DIST))
   app.use((_req, res) => res.sendFile(path.join(WEB_DIST, "index.html")))

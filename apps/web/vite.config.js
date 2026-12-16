@@ -14,6 +14,7 @@ export default defineConfig({
     proxy: {
       "/ws": { target: RELAY, ws: true },
       "/healthz": { target: RELAY },
+      "/auth/club": { target: RELAY },
     },
   },
 })

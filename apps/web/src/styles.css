@@ -276,6 +276,10 @@ button.open:hover:not(:disabled) {
   font-size: 0.88rem;
 }
 
+.muted a {
+  color: inherit;
+}
+
 .center {
   text-align: center;
 }

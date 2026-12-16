@@ -14,6 +14,7 @@ services:
     environment:
       NODE_ENV: "production"
       RELAY_PORT: "4331"
+      PUBLIC_URL: "https://katze.futile.studio"
     mem_limit: 512m
     read_only: true
     tmpfs:
